@@ -4143,6 +4143,44 @@
             : "Back to campus.",
         );
       }
+      // its soundtrack follows the theme, so every way out (Settings, the trigger again) fades it
+      let viceAudio = null,
+        viceFade = 0;
+      function fadeVice(on) {
+        if (!on && !viceAudio) return;
+        const a = (viceAudio ||= Object.assign(
+          new Audio("media/flower-in-a-hurricane.mp3"),
+          { loop: true, volume: 0 },
+        ));
+        clearInterval(viceFade);
+        // a timer, not animation frames, so the fade still finishes in a background tab
+        const ramp = () => {
+          const from = a.volume,
+            to = on ? 0.6 : 0,
+            ms = on ? 2500 : 1500,
+            t0 = performance.now();
+          clearInterval(viceFade);
+          viceFade = setInterval(() => {
+            const k = Math.min(1, (performance.now() - t0) / ms);
+            a.volume = from + (to - from) * k;
+            if (k < 1) return;
+            clearInterval(viceFade);
+            if (!on) a.pause();
+          }, 30);
+        };
+        // on a slow connection, wait for the track to start so the fade-in isn't spent on silence
+        if (on && a.paused)
+          a.play()
+            .then(() => document.documentElement.dataset.theme === "vice" && ramp())
+            .catch(() => {});
+        else ramp();
+      }
+      new MutationObserver(() =>
+        fadeVice(document.documentElement.dataset.theme === "vice"),
+      ).observe(document.documentElement, {
+        attributes: true,
+        attributeFilter: ["data-theme"],
+      });
       async function chatSend(e) {
         if (e) e.preventDefault();
         const text = $("chatIn").value.trim();
